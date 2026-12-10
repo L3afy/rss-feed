@@ -1,0 +1,47 @@
+name: SEC Form D mirror
+
+# SEC blocks Google Apps Script, so this job fetches new Form D filings and
+# commits them to formd.json for the RSSFEEDRAISINGFI Apps Script to read.
+on:
+  schedule:
+    - cron: "*/30 * * * *"   # every 30 minutes (GitHub may delay scheduled runs)
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: formd-mirror
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch latest Form D filings
+        env:
+          SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
+        run: python scripts/formd_mirror.py
+
+      - name: Commit formd.json if it changed
+        run: |
+          git config user.name "formd-mirror"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add formd.json
+          if git diff --cached --quiet; then
+            echo "No new filings"
+            exit 0
+          fi
+          git commit -m "update formd — $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          for i in 1 2 3; do
+            git pull --rebase --quiet origin main && git push --quiet origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1
