@@ -27,7 +27,7 @@ jobs:
 
       - name: Fetch latest Form D filings
         env:
-          SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
         run: python scripts/formd_mirror.py
 
       - name: Commit formd.json if it changed
